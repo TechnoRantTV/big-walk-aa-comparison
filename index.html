@@ -121,11 +121,13 @@
 
 <header>
   <h1>Big Walk Anti-Aliasing Mod
-    <small>Before &amp; after. Same spot, same frame, different anti-aliasing.</small></h1>
+    <small>Before &amp; after from two places in the game. Each shot is the same frame with the sun frozen; only the anti-aliasing changes.</small></h1>
   <a class="get" href="https://github.com/TechnoRantTV/big-walk-anti-aliasing/releases">Download the mod</a>
 </header>
 
 <div class="toolbar">
+  <span class="tlabel">Spot</span>
+  <div class="seg" id="spotSeg"></div>
   <span class="tlabel">Compare</span>
   <div class="seg" id="modeSeg">
     <button data-mode="slider" class="on">Slider</button>
@@ -259,33 +261,59 @@ const SHOTS = [
 ];
 const W = 1920, H = 1080;
 const byId = Object.fromEntries(SHOTS.map(s => [s.id, s]));
+// Each spot is a folder in img/ holding every shot, taken from one place with the sun frozen.
+const SPOTS = [
+  { id: "spot1", name: "Indoors", title: "Indoor hall: railings and scaffolding (thin lines)" },
+  { id: "spot2", name: "Outdoors", title: "Outdoor lookout: rocks, distant trees and foliage" },
+];
 
-const state = { a: "game", b: "pick_area", mode: "slider", zoom: 2, cx: W / 2, cy: H / 2, split: 0.5, showB: false };
+const state = { spot: "spot1", a: "game", b: "pick_area", mode: "slider", zoom: 2, cx: W / 2, cy: H / 2, split: 0.5, showB: false };
 
 // ---------------------------------------------------------------- url state
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
+  if (SPOTS.some(x => x.id === p.get("spot"))) state.spot = p.get("spot");
   if (byId[p.get("a")]) state.a = p.get("a");
   if (byId[p.get("b")]) state.b = p.get("b");
   if (["slider", "toggle", "sbs"].includes(p.get("mode"))) state.mode = p.get("mode");
 }
 function writeHash() {
-  history.replaceState(null, "", `#a=${state.a}&b=${state.b}&mode=${state.mode}`);
+  history.replaceState(null, "", `#spot=${state.spot}&a=${state.a}&b=${state.b}&mode=${state.mode}`);
 }
 
 // ---------------------------------------------------------------- images
 const cache = {};
 function load(id) {
-  if (!cache[id]) {
-    cache[id] = new Promise(res => {
+  const key = `${state.spot}/${id}`;
+  if (!cache[key]) {
+    cache[key] = new Promise(res => {
       const im = new Image();
       im.decoding = "async";
       im.onload = () => res(im.src);
       im.onerror = () => res(im.src);
-      im.src = `img/${id}.webp`;
+      im.src = `img/${key}.webp`;
     });
   }
-  return cache[id];
+  return cache[key];
+}
+
+// ---------------------------------------------------------------- spot switcher
+const spotSeg = document.getElementById("spotSeg");
+for (const sp of SPOTS) {
+  const btn = document.createElement("button");
+  btn.dataset.spot = sp.id;
+  btn.textContent = sp.name;
+  btn.title = sp.title;
+  btn.addEventListener("click", () => setSpot(sp.id));
+  spotSeg.appendChild(btn);
+}
+function syncSpot() {
+  spotSeg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.spot === state.spot));
+}
+function setSpot(id) {
+  if (id === state.spot) return;
+  state.spot = id;
+  syncSpot(); writeHash(); setImages();
 }
 
 // ---------------------------------------------------------------- viewports
@@ -571,6 +599,7 @@ for (const side of ["a", "b"]) {
 }
 window.addEventListener("resize", render);
 readHash();
+syncSpot();
 document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === state.mode));
 syncPickers();
 build();
