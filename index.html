@@ -257,7 +257,7 @@ const SHOTS = [
 const W = 1920, H = 1080;
 const byId = Object.fromEntries(SHOTS.map(s => [s.id, s]));
 
-const state = { a: "game", b: "ideal", mode: "slider", zoom: 2, cx: 1300, cy: 510, split: 0.5, showB: false };
+const state = { a: "game", b: "ideal", mode: "slider", zoom: 2, cx: W / 2, cy: H / 2, split: 0.5, showB: false };
 
 // ---------------------------------------------------------------- url state
 function readHash() {
