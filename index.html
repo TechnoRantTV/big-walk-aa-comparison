@@ -205,9 +205,12 @@
 <script>
 const GROUPS = ["Author's pick", "Baseline", "Temporal AA", "Upscaling (more FPS)", "Supersampling (SSAA)"];
 const SHOTS = [
-  { id: "ideal", group: "Author's pick", name: "Author's pick", short: "Author's pick ★",
-    desc: "TAA High with 98% history, rendered at 200% (4× the pixels) and averaged down with the Area (box) filter. Heavy on the GPU, cleanest image. Available in the mod's Preset list.",
+  { id: "pick_area", group: "Author's pick", name: "Author's pick (Area)", short: "Area: crisp ★",
+    desc: "TAA High with 98% history, rendered at 200% (4× the pixels), every 2×2 block averaged exactly with the Area (box) filter. The sharpest result. Heavy on the GPU. In the mod's Preset list.",
     pipe: "3840×2160 → TAA High → Area (box) downsample → 1920×1080" },
+  { id: "pick_mitchell", group: "Author's pick", name: "Author's pick (Mitchell)", short: "Mitchell: smoother",
+    desc: "Same as Author's pick (Area), but downsampled with the Mitchell filter, which also blends in neighboring pixels: a little softer, with even smoother, steadier edges. In the mod's Preset list.",
+    pipe: "3840×2160 → TAA High → Mitchell downsample → 1920×1080" },
   { id: "game", group: "Baseline", name: "Game default (SMAA)", short: "Game default (SMAA)",
     desc: "What Big Walk ships with: SMAA High at native resolution.",
     pipe: "1920×1080 → SMAA High → 1920×1080" },
@@ -245,7 +248,7 @@ const SHOTS = [
     desc: "SMAA on top of 200% supersampling (the 'SSAA 2x + SMAA' preset).",
     pipe: "3840×2160 → SMAA High → Bilinear downsample → 1920×1080" },
   { id: "taa_ssaa2", group: "Supersampling (SSAA)", name: "TAA + SSAA 200% (Area)", short: "TAA + 200%",
-    desc: "TAA at 200% resolution, averaged down with the Area filter. Like the Author's pick, but with TAA's default history.",
+    desc: "TAA at 200% resolution, averaged down with the Area filter. Like Author's pick (Area), but with TAA's default history.",
     pipe: "3840×2160 → TAA High → Area (box) downsample → 1920×1080" },
   { id: "ssaa4_area", group: "Supersampling (SSAA)", name: "SSAA 400% (Area)", short: "400% Area",
     desc: "16× the pixels, every 4×4 block averaged exactly. Reference-quality edges; extremely heavy.",
@@ -257,7 +260,7 @@ const SHOTS = [
 const W = 1920, H = 1080;
 const byId = Object.fromEntries(SHOTS.map(s => [s.id, s]));
 
-const state = { a: "game", b: "ideal", mode: "slider", zoom: 2, cx: W / 2, cy: H / 2, split: 0.5, showB: false };
+const state = { a: "game", b: "pick_area", mode: "slider", zoom: 2, cx: W / 2, cy: H / 2, split: 0.5, showB: false };
 
 // ---------------------------------------------------------------- url state
 function readHash() {
