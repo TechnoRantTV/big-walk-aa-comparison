@@ -206,8 +206,8 @@
 const GROUPS = ["Author's pick", "Baseline", "Temporal AA", "Upscaling (more FPS)", "Supersampling (SSAA)"];
 const SHOTS = [
   { id: "ideal", group: "Author's pick", name: "Author's pick", short: "Author's pick ★",
-    desc: "TAA High with 98% history, rendered at 200% (4× the pixels) and downsampled with the Mitchell filter. Heavy on the GPU, cleanest image. Available in the mod's Preset list.",
-    pipe: "3840×2160 → TAA High → Mitchell downsample → 1920×1080" },
+    desc: "TAA High with 98% history, rendered at 200% (4× the pixels) and averaged down with the Area (box) filter. Heavy on the GPU, cleanest image. Available in the mod's Preset list.",
+    pipe: "3840×2160 → TAA High → Area (box) downsample → 1920×1080" },
   { id: "game", group: "Baseline", name: "Game default (SMAA)", short: "Game default (SMAA)",
     desc: "What Big Walk ships with: SMAA High at native resolution.",
     pipe: "1920×1080 → SMAA High → 1920×1080" },
@@ -245,7 +245,7 @@ const SHOTS = [
     desc: "SMAA on top of 200% supersampling (the 'SSAA 2x + SMAA' preset).",
     pipe: "3840×2160 → SMAA High → Bilinear downsample → 1920×1080" },
   { id: "taa_ssaa2", group: "Supersampling (SSAA)", name: "TAA + SSAA 200% (Area)", short: "TAA + 200%",
-    desc: "TAA at 200% resolution, averaged down with the Area filter. Like the Author's pick, with default TAA history and the Area filter.",
+    desc: "TAA at 200% resolution, averaged down with the Area filter. Like the Author's pick, but with TAA's default history.",
     pipe: "3840×2160 → TAA High → Area (box) downsample → 1920×1080" },
   { id: "ssaa4_area", group: "Supersampling (SSAA)", name: "SSAA 400% (Area)", short: "400% Area",
     desc: "16× the pixels, every 4×4 block averaged exactly. Reference-quality edges; extremely heavy.",
