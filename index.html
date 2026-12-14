@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big Walk Anti-Aliasing Mod: Before &amp; After</title>
+<meta name="description" content="Screenshot comparisons for the Big Walk anti-aliasing mod: TAA, STP, SMAA, FXAA and supersampling.">
+<style>
+  :root {
+    --bg: #0d0f12;
+    --panel: #15181d;
+    --panel-2: #1c2027;
+    --line: #2a2f38;
+    --text: #e6e8ec;
+    --muted: #9aa1ad;
+    --accent: #33a080;
+    --accent-2: #8cdcc0;
+    --a: #f2b84b;
+    --b: #5fb8ff;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent-2); }
+  .wrap { max-width: 1680px; margin: 0 auto; padding: 0 20px; }
+
+  header { padding: 28px 0 8px; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 24px; justify-content: space-between; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+  h1 small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .get { display: inline-block; padding: 9px 16px; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
+  .get:hover { filter: brightness(1.1); }
+
+  /* toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 14px 0 10px; }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+  .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .tlabel { color: var(--muted); font-size: 13px; margin-right: -8px; }
+  .check { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; user-select: none; }
+  .check input { accent-color: var(--accent); }
+  .spacer { flex: 1; }
+  .hint { color: var(--muted); font-size: 13px; }
+
+  /* viewer */
+  .stage { display: grid; gap: 8px; }
+  .stage.sbs { grid-template-columns: 1fr 1fr; }
+  .vp { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: var(--radius);
+    border: 1px solid var(--line); touch-action: none; user-select: none; cursor: grab; }
+  .vp.dragging { cursor: grabbing; }
+  .vp.slider-mode { cursor: ew-resize; }
+  .vp.slider-mode.zoomed { cursor: grab; }
+  .layer { position: absolute; inset: 0; overflow: hidden; }
+  .layer img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; max-width: none;
+    transform-origin: 0 0; will-change: transform; -webkit-user-drag: none; }
+  .vp.pixelated .layer img { image-rendering: pixelated; }
+  .tag { position: absolute; top: 10px; padding: 3px 9px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    background: rgba(0,0,0,0.62); backdrop-filter: blur(4px); pointer-events: none; z-index: 5; white-space: nowrap; }
+  .tag.left { left: 10px; color: var(--a); }
+  .tag.right { right: 10px; color: var(--b); }
+  .divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; z-index: 4;
+    box-shadow: 0 0 6px rgba(0,0,0,0.6); pointer-events: none; }
+  .knob { position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%;
+    background: #fff; color: #222; display: grid; place-items: center; font-size: 15px; font-weight: 700;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+  .zoominfo { position: absolute; bottom: 10px; right: 10px; z-index: 5; font-size: 12px; color: #ddd;
+    background: rgba(0,0,0,0.55); padding: 2px 8px; border-radius: 5px; pointer-events: none; }
+  .loading { position: absolute; inset: 0; display: none; place-items: center; z-index: 6; color: #ccc; background: rgba(0,0,0,0.35); }
+  .loading.on { display: grid; }
+
+  /* pickers */
+  .pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .picker { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px 14px; }
+  .picker h3 { margin: 0 0 8px; min-height: 30px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; display: flex; align-items: center; gap: 8px; }
+  .picker.a h3 { color: var(--a); }
+  .picker.b h3 { color: var(--b); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 13.5px;
+    padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+  .chip:hover { border-color: #444b57; }
+  .picker.a .chip.on { background: var(--a); border-color: var(--a); color: #1a1406; font-weight: 600; }
+  .picker.b .chip.on { background: var(--b); border-color: var(--b); color: #06121c; font-weight: 600; }
+  .desc { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 3em; }
+  .desc b { color: var(--text); font-weight: 600; }
+  .pipe { display: block; margin-top: 4px; font: 12.5px ui-monospace, Consolas, monospace; color: #8b93a0; }
+  .swap { margin-left: auto; }
+
+  .viewer-row { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; align-items: start; }
+  .controls { display: flex; flex-direction: column; gap: 9px; padding: 14px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .controls h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-2); }
+  .ctl { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: baseline; font-size: 14.5px; line-height: 1.35; color: var(--text); }
+  .ctl .keys { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ctl kbd { font-size: 12.5px; padding: 2px 7px; border-bottom-width: 2px; color: #fff; }
+  @media (max-width: 1100px) { .viewer-row { grid-template-columns: 1fr; } }
+  .group { margin-top: 10px; }
+  .group:first-child { margin-top: 0; }
+  .group-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 5px; }
+
+  section { margin-top: 44px; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  .cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: start; }
+  .shot { width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--line); display: block; }
+  ol.steps { margin: 0; padding-left: 22px; }
+  ol.steps li { margin-bottom: 8px; }
+  code, kbd { font: 13px ui-monospace, Consolas, monospace; background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+  .note { color: var(--muted); font-size: 14px; }
+  footer { margin: 50px 0 30px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+  @media (max-width: 900px) {
+    .pickers, .cols { grid-template-columns: 1fr; }
+    .stage.sbs { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Big Walk Anti-Aliasing Mod
+    <small>Before &amp; after. Same spot, same frame, different anti-aliasing.</small></h1>
+  <a class="get" href="https://github.com/TechnoRantTV/big-walk-anti-aliasing/releases">Download the mod</a>
+</header>
+
+<div class="toolbar">
+  <span class="tlabel">Compare</span>
+  <div class="seg" id="modeSeg">
+    <button data-mode="slider" class="on">Slider</button>
+    <button data-mode="toggle">Flip</button>
+    <button data-mode="sbs">Side by side</button>
+  </div>
+  <span class="tlabel">Zoom</span>
+  <div class="seg" id="zoomSeg">
+    <button data-zoom="fit">Fit</button>
+    <button data-zoom="1">100%</button>
+    <button data-zoom="2" class="on">200%</button>
+    <button data-zoom="4">400%</button>
+    <button data-zoom="8">800%</button>
+  </div>
+  <label class="check" id="flickerWrap" hidden><input type="checkbox" id="flicker"> Auto-flip</label>
+</div>
+
+<div class="viewer-row">
+<div class="stage" id="stage"></div>
+<aside class="controls" id="controls">
+  <h4>Controls</h4>
+  <div class="ctl" data-modes="slider"><span class="keys"><kbd>Drag</kbd></span><span>Move the divider</span></div>
+  <div class="ctl" data-modes="toggle"><span class="keys"><kbd>Click</kbd><kbd>Space</kbd></span><span>Flip between A and B</span></div>
+  <div class="ctl" data-modes="toggle"><span class="keys"><kbd>F</kbd></span><span>Auto-flip on / off</span></div>
+  <div class="ctl"><span class="keys"><kbd>Scroll</kbd></span><span>Zoom in / out at the cursor (over the image)</span></div>
+  <div class="ctl"><span class="keys"><kbd>Drag</kbd></span><span data-modes="slider">Pan when zoomed in (grab the divider itself to move it)</span><span data-modes="toggle sbs">Pan when zoomed in</span></div>
+  <div class="ctl"><span class="keys"><kbd>0</kbd></span><span>Zoom to fit</span></div>
+  <div class="ctl"><span class="keys"><kbd>S</kbd></span><span>Swap left and right</span></div>
+  <div class="ctl"><span class="keys"><kbd>1</kbd></span><span>Slider view</span></div>
+  <div class="ctl"><span class="keys"><kbd>2</kbd></span><span>Flip view</span></div>
+  <div class="ctl"><span class="keys"><kbd>3</kbd></span><span>Side by side view</span></div>
+</aside>
+</div>
+
+
+<div class="pickers">
+  <div class="picker a">
+    <h3>Left / A</h3>
+    <div class="chips" id="chipsA"></div>
+    <div class="desc" id="descA"></div>
+  </div>
+  <div class="picker b">
+    <h3>Right / B <button class="chip swap" id="swap" title="Swap left and right (S)">⇄ Swap</button></h3>
+    <div class="chips" id="chipsB"></div>
+    <div class="desc" id="descB"></div>
+  </div>
+</div>
+
+<section>
+  <h2>The settings panel</h2>
+  <div class="cols">
+    <img class="shot" src="img/panel.webp" alt="The mod's F10 settings panel in game" loading="lazy" width="1200" height="906">
+    <div>
+      <p>Press <kbd>F10</kbd> in game to open it. Every setting explains itself when you hover over it, changes apply instantly, and the panel shows the exact pipeline that's running.</p>
+      <p class="note">While the panel is open it takes the mouse completely: the camera doesn't move, clicks don't reach your character, and your character won't doze off while you tune.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Install (drag and drop)</h2>
+  <ol class="steps">
+    <li>Download <b>BigWalkTemporalAA-…-Full.zip</b> from the <a href="https://github.com/TechnoRantTV/big-walk-anti-aliasing/releases">Releases page</a>.</li>
+    <li>In Steam, right-click <b>Big Walk</b> → <b>Manage</b> → <b>Browse local files</b>.</li>
+    <li>Drag <b>everything</b> from the zip into that folder. If Windows asks to merge or replace, say yes.</li>
+    <li>Start the game. The first launch takes 1–3 minutes longer while the mod loader sets up (once only).</li>
+    <li>Press <kbd>F10</kbd> in game.</li>
+  </ol>
+  <p class="note">Graphics only and only on your PC. It doesn't affect other players, and they don't need it.</p>
+</section>
+
+<footer>
+  Screenshots are captured straight from the game's frame at 1920×1080 and stored losslessly; zoom in to see individual pixels.
+  Big Walk is made by House House. This is an unofficial fan mod.
+</footer>
+
+</div>
+
+<script>
+const GROUPS = ["Author's pick", "Baseline", "Temporal AA", "Upscaling (more FPS)", "Supersampling (SSAA)"];
+const SHOTS = [
+  { id: "ideal", group: "Author's pick", name: "Author's pick", short: "Author's pick ★",
+    desc: "TAA High with 98% history, rendered at 200% (4× the pixels) and downsampled with the Mitchell filter. Heavy on the GPU, cleanest image. Available in the mod's Preset list.",
+    pipe: "3840×2160 → TAA High → Mitchell downsample → 1920×1080" },
+  { id: "game", group: "Baseline", name: "Game default (SMAA)", short: "Game default (SMAA)",
+    desc: "What Big Walk ships with: SMAA High at native resolution.",
+    pipe: "1920×1080 → SMAA High → 1920×1080" },
+  { id: "noaa", group: "Baseline", name: "No AA", short: "No AA",
+    desc: "Every kind of anti-aliasing off. Jagged edges and broken thin railings.",
+    pipe: "1920×1080 → 1920×1080" },
+  { id: "fxaa", group: "Baseline", name: "FXAA", short: "FXAA",
+    desc: "Cheapest edge smoothing: a quick blur along high-contrast edges. Softens the whole image a little.",
+    pipe: "1920×1080 → FXAA → 1920×1080" },
+  { id: "taa", group: "Temporal AA", name: "TAA", short: "TAA",
+    desc: "Unity temporal AA (High) at native resolution with Unity's default tuning. Blends jittered frames over time, so thin detail like railings stays solid.",
+    pipe: "1920×1080 → TAA High → 1920×1080" },
+  { id: "taa_stable", group: "Temporal AA", name: "TAA (stable)", short: "TAA stable",
+    desc: "The 'TAA (stable)' preset: Very High algorithm, 8-step jitter pattern, 93% history, wider ghosting clamp. Calmer in motion.",
+    pipe: "1920×1080 → TAA Very High → 1920×1080" },
+  { id: "taa_fxaa", group: "Temporal AA", name: "TAA + FXAA", short: "TAA + FXAA",
+    desc: "TAA followed by FXAA, using the mod's own final pass. Mostly adds softness.",
+    pipe: "1920×1080 → TAA High → FXAA → 1920×1080" },
+  { id: "stp", group: "Temporal AA", name: "STP (native)", short: "STP 100%",
+    desc: "Unity's Spatial-Temporal Post-processing (TAAU) at full resolution: temporal AA without upscaling.",
+    pipe: "1920×1080 → STP → 1920×1080" },
+  { id: "stp_77", group: "Upscaling (more FPS)", name: "STP 77%", short: "STP 77%",
+    desc: "STP rebuilding the image from 77% resolution: renders ~40% fewer pixels for more FPS.",
+    pipe: "1478×832 → STP upscale → 1920×1080" },
+  { id: "stp_50", group: "Upscaling (more FPS)", name: "STP 50%", short: "STP 50%",
+    desc: "STP upscaling from half resolution (a quarter of the pixels). The biggest FPS gain.",
+    pipe: "960×540 → STP upscale → 1920×1080" },
+  { id: "taa_67", group: "Upscaling (more FPS)", name: "TAA 67% (Area upscale)", short: "TAA 67%",
+    desc: "TAA at 67% resolution, then stretched with the Area (box) filter. Compare with STP 77% to see why a temporal upscaler is better.",
+    pipe: "1286×724 → TAA High → Area (box) upscale → 1920×1080" },
+  { id: "ssaa2_area", group: "Supersampling (SSAA)", name: "SSAA 200% (Area)", short: "200%",
+    desc: "Renders 4× the pixels, then averages every 2×2 block. No other AA.",
+    pipe: "3840×2160 → Area (box) downsample → 1920×1080" },
+  { id: "ssaa2_smaa", group: "Supersampling (SSAA)", name: "SSAA 200% + SMAA", short: "200% + SMAA",
+    desc: "SMAA on top of 200% supersampling (the 'SSAA 2x + SMAA' preset).",
+    pipe: "3840×2160 → SMAA High → Bilinear downsample → 1920×1080" },
+  { id: "taa_ssaa2", group: "Supersampling (SSAA)", name: "TAA + SSAA 200% (Area)", short: "TAA + 200%",
+    desc: "TAA at 200% resolution, averaged down with the Area filter. Like the Author's pick, with default TAA history and the Area filter.",
+    pipe: "3840×2160 → TAA High → Area (box) downsample → 1920×1080" },
+  { id: "ssaa4_area", group: "Supersampling (SSAA)", name: "SSAA 400% (Area)", short: "400% Area",
+    desc: "16× the pixels, every 4×4 block averaged exactly. Reference-quality edges; extremely heavy.",
+    pipe: "7680×4320 → Area (box) downsample → 1920×1080" },
+  { id: "ssaa4_bilinear", group: "Supersampling (SSAA)", name: "SSAA 400% (Bilinear)", short: "400% Bilinear",
+    desc: "Same 16× render, but Bilinear only reads 4 of every 16 pixels, so most of the extra detail is thrown away. Compare with 400% Area.",
+    pipe: "7680×4320 → Bilinear downsample → 1920×1080" },
+];
+const W = 1920, H = 1080;
+const byId = Object.fromEntries(SHOTS.map(s => [s.id, s]));
+
+const state = { a: "game", b: "ideal", mode: "slider", zoom: 2, cx: 1300, cy: 510, split: 0.5, showB: false };
+
+// ---------------------------------------------------------------- url state
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (byId[p.get("a")]) state.a = p.get("a");
+  if (byId[p.get("b")]) state.b = p.get("b");
+  if (["slider", "toggle", "sbs"].includes(p.get("mode"))) state.mode = p.get("mode");
+}
+function writeHash() {
+  history.replaceState(null, "", `#a=${state.a}&b=${state.b}&mode=${state.mode}`);
+}
+
+// ---------------------------------------------------------------- images
+const cache = {};
+function load(id) {
+  if (!cache[id]) {
+    cache[id] = new Promise(res => {
+      const im = new Image();
+      im.decoding = "async";
+      im.onload = () => res(im.src);
+      im.onerror = () => res(im.src);
+      im.src = `img/${id}.webp`;
+    });
+  }
+  return cache[id];
+}
+
+// ---------------------------------------------------------------- viewports
+const stage = document.getElementById("stage");
+let vps = [];   // { el, imgs: [img...], ... }
+
+function makeVp(layers) {
+  const el = document.createElement("div");
+  el.className = "vp";
+  const v = { el, layers: [] };
+  for (const L of layers) {
+    const layer = document.createElement("div");
+    layer.className = "layer";
+    const img = document.createElement("img");
+    img.alt = "";
+    img.draggable = false;
+    layer.appendChild(img);
+    el.appendChild(layer);
+    v.layers.push({ layer, img, side: L });
+  }
+  const loading = document.createElement("div");
+  loading.className = "loading";
+  loading.textContent = "Loading…";
+  el.appendChild(loading);
+  v.loading = loading;
+  const zi = document.createElement("div");
+  zi.className = "zoominfo";
+  el.appendChild(zi);
+  v.zoomInfo = zi;
+  attachInput(v);
+  return v;
+}
+
+function tag(el, cls) {
+  const t = document.createElement("div");
+  t.className = "tag " + cls;
+  el.appendChild(t);
+  return t;
+}
+
+function build() {
+  stage.innerHTML = "";
+  stage.className = "stage" + (state.mode === "sbs" ? " sbs" : "");
+  vps = [];
+  if (state.mode === "slider") {
+    const v = makeVp(["b", "a"]);          // B underneath, A on top (clipped)
+    v.el.classList.add("slider-mode");
+    v.tagA = tag(v.el, "left");
+    v.tagB = tag(v.el, "right");
+    const d = document.createElement("div");
+    d.className = "divider";
+    d.innerHTML = '<div class="knob">⇆</div>';
+    v.el.appendChild(d);
+    v.divider = d;
+    vps.push(v);
+  } else if (state.mode === "toggle") {
+    const v = makeVp(["a", "b"]);
+    v.tagA = tag(v.el, "left");
+    vps.push(v);
+  } else {
+    const va = makeVp(["a"]); va.tagA = tag(va.el, "left");
+    const vb = makeVp(["b"]); vb.tagB = tag(vb.el, "right");
+    vps.push(va, vb);
+  }
+  for (const v of vps) stage.appendChild(v.el);
+  document.getElementById("flickerWrap").hidden = state.mode !== "toggle";
+  document.querySelectorAll("#controls [data-modes]").forEach(el => {
+    const on = el.dataset.modes.split(" ").includes(state.mode);
+    el.hidden = !on;
+  });
+  setImages();
+  render();
+}
+
+async function setImages() {
+  for (const v of vps) {
+    v.loading.classList.add("on");
+    const ids = v.layers.map(l => state[l.side]);
+    const srcs = await Promise.all(ids.map(load));
+    v.layers.forEach((l, i) => { if (l.img.getAttribute("src") !== srcs[i]) l.img.src = srcs[i]; });
+    v.loading.classList.remove("on");
+  }
+  // warm the cache for the rest
+  SHOTS.forEach(s => setTimeout(() => load(s.id), 400));
+}
+
+function scaleFor(v) {
+  const r = v.el.getBoundingClientRect();
+  const fit = Math.min(r.width / W, r.height / H);
+  const s = state.zoom === "fit" ? fit : Math.max(fit, +state.zoom);
+  return { r, fit, s };
+}
+
+function clampCenter() {
+  // keep the image covering the (first) viewport
+  const v = vps[0];
+  if (!v) return;
+  const { r, s } = scaleFor(v);
+  const hw = r.width / 2 / s, hh = r.height / 2 / s;
+  state.cx = hw * 2 >= W ? W / 2 : Math.min(W - hw, Math.max(hw, state.cx));
+  state.cy = hh * 2 >= H ? H / 2 : Math.min(H - hh, Math.max(hh, state.cy));
+}
+
+function render() {
+  clampCenter();
+  for (const v of vps) {
+    const { r, fit, s } = scaleFor(v);
+    const tx = r.width / 2 - state.cx * s, ty = r.height / 2 - state.cy * s;
+    for (const l of v.layers) l.img.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+    v.el.classList.toggle("pixelated", s >= 1.5);
+    v.el.classList.toggle("zoomed", s > fit + 1e-3);
+    v.zoomInfo.textContent = s > fit + 1e-3 ? `${Math.round(s * 100)}%` : "Fit";
+    if (state.mode === "slider") {
+      const x = state.split * r.width;
+      v.layers[1].layer.style.clipPath = `inset(0 ${r.width - x}px 0 0)`;
+      v.divider.style.left = x + "px";
+    }
+    if (state.mode === "toggle") {
+      v.layers[1].layer.style.visibility = state.showB ? "visible" : "hidden";
+      v.tagA.textContent = state.showB ? "B · " + byId[state.b].name : "A · " + byId[state.a].name;
+      v.tagA.className = "tag " + (state.showB ? "right" : "left");
+    }
+    if (v.tagA && state.mode !== "toggle") v.tagA.textContent = byId[state.a].name;
+    if (v.tagB) v.tagB.textContent = byId[state.b].name;
+  }
+}
+
+// ---------------------------------------------------------------- input
+function setZoomAt(v, newZoom, px, py) {
+  // keep the image point under (px, py) fixed while zooming
+  const before = scaleFor(v);
+  const ix = state.cx + (px - before.r.width / 2) / before.s;
+  const iy = state.cy + (py - before.r.height / 2) / before.s;
+  state.zoom = newZoom;
+  const after = scaleFor(v);
+  state.cx = ix - (px - after.r.width / 2) / after.s;
+  state.cy = iy - (py - after.r.height / 2) / after.s;
+  syncZoomButtons();
+  render();
+}
+
+function attachInput(v) {
+  const el = v.el;
+  let drag = null;
+
+  el.addEventListener("wheel", e => {
+    const { r, fit, s } = scaleFor(v);
+    if (e.deltaY > 0 && s <= fit + 1e-3) return;   // at Fit, scrolling down scrolls the page
+    e.preventDefault();
+    let ns = s * (e.deltaY < 0 ? 1.25 : 0.8);
+    ns = Math.min(16, ns);
+    const z = ns <= fit * 1.02 ? "fit" : ns;
+    setZoomAt(v, z, e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  el.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const { r, fit, s } = scaleFor(v);
+    const x = e.clientX - r.left;
+    const zoomed = s > fit + 1e-3;
+    let kind = "pan";
+    if (state.mode === "slider") {
+      const nearDivider = Math.abs(x - state.split * r.width) < 26;
+      if (!zoomed || nearDivider) kind = "split";
+    }
+    drag = { kind, x0: e.clientX, y0: e.clientY, cx: state.cx, cy: state.cy, moved: false, s };
+    el.setPointerCapture(e.pointerId);
+    el.classList.add("dragging");
+    if (kind === "split") { state.split = Math.min(1, Math.max(0, x / r.width)); render(); }
+  });
+  el.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    if (drag.kind === "split") {
+      const r = el.getBoundingClientRect();
+      state.split = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    } else {
+      state.cx = drag.cx - dx / drag.s;
+      state.cy = drag.cy - dy / drag.s;
+    }
+    render();
+  });
+  const end = () => {
+    if (drag && !drag.moved && state.mode === "toggle") flip();
+    drag = null;
+    el.classList.remove("dragging");
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+
+function flip() { state.showB = !state.showB; render(); }
+
+let flickerTimer = null;
+document.getElementById("flicker").addEventListener("change", e => {
+  clearInterval(flickerTimer);
+  if (e.target.checked) flickerTimer = setInterval(flip, 600);
+});
+
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea")) return;
+  if (e.code === "Space" && state.mode === "toggle") { e.preventDefault(); flip(); }
+  if (e.key === "s" || e.key === "S") swap();
+  if ((e.key === "f" || e.key === "F") && state.mode === "toggle") {
+    const cb = document.getElementById("flicker");
+    cb.checked = !cb.checked; cb.dispatchEvent(new Event("change"));
+  }
+  if (e.key === "0" && vps[0]) {
+    const r = vps[0].el.getBoundingClientRect();
+    setZoomAt(vps[0], "fit", r.width / 2, r.height / 2);
+  }
+  if (e.key === "1") setMode("slider");
+  if (e.key === "2") setMode("toggle");
+  if (e.key === "3") setMode("sbs");
+});
+
+// ---------------------------------------------------------------- controls
+function syncZoomButtons() {
+  document.querySelectorAll("#zoomSeg button").forEach(b =>
+    b.classList.toggle("on", String(b.dataset.zoom) === String(state.zoom)));
+}
+document.querySelectorAll("#zoomSeg button").forEach(b => b.addEventListener("click", () => {
+  const v = vps[0];
+  const r = v.el.getBoundingClientRect();
+  setZoomAt(v, b.dataset.zoom === "fit" ? "fit" : +b.dataset.zoom, r.width / 2, r.height / 2);
+}));
+
+function setMode(m) {
+  state.mode = m;
+  state.showB = false;
+  document.getElementById("flicker").checked = false;
+  clearInterval(flickerTimer);
+  document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  writeHash();
+  build();
+}
+document.querySelectorAll("#modeSeg button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+function pick(side, id) {
+  state[side] = id;
+  writeHash();
+  syncPickers();
+  setImages();
+  render();
+}
+function swap() {
+  [state.a, state.b] = [state.b, state.a];
+  writeHash(); syncPickers(); setImages(); render();
+}
+document.getElementById("swap").addEventListener("click", swap);
+
+function syncPickers() {
+  for (const side of ["a", "b"]) {
+    document.querySelectorAll(`#chips${side.toUpperCase()} .chip`).forEach(c =>
+      c.classList.toggle("on", c.dataset.id === state[side]));
+    const s = byId[state[side]];
+    document.getElementById("desc" + side.toUpperCase()).innerHTML =
+      `<b>${s.name}</b>: ${s.desc}<span class="pipe">${s.pipe}</span>`;
+  }
+}
+
+for (const side of ["a", "b"]) {
+  const box = document.getElementById("chips" + side.toUpperCase());
+  box.className = "";
+  for (const g of GROUPS) {
+    const wrap = document.createElement("div");
+    wrap.className = "group";
+    wrap.innerHTML = `<div class="group-label">${g}</div>`;
+    const row = document.createElement("div");
+    row.className = "chips";
+    for (const s of SHOTS.filter(x => x.group === g)) {
+      const c = document.createElement("button");
+      c.className = "chip";
+      c.dataset.id = s.id;
+      c.textContent = s.short;
+      c.addEventListener("click", () => pick(side, s.id));
+      row.appendChild(c);
+    }
+    wrap.appendChild(row);
+    box.appendChild(wrap);
+  }
+}
+window.addEventListener("resize", render);
+readHash();
+document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === state.mode));
+syncPickers();
+build();
+</script>
+</body>
+</html>
