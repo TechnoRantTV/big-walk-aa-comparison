@@ -93,6 +93,7 @@
   .controls h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-2); }
   .ctl { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: baseline; font-size: 14.5px; line-height: 1.35; color: var(--text); }
   .ctl .keys { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 4px; }
+  .ctl.note { font-size: 12.5px; color: var(--muted); }
   .ctl .or { font-size: 11.5px; color: var(--muted); padding: 0 2px; }
   .ctl kbd { font-size: 12.5px; padding: 2px 7px; border-bottom-width: 2px; color: #fff; }
   @media (max-width: 1100px) { .viewer-row { grid-template-columns: 1fr; } }
@@ -152,9 +153,10 @@
   <div class="ctl" data-modes="slider"><span class="keys"><kbd>Drag</kbd></span><span>Move the divider</span></div>
   <div class="ctl" data-modes="toggle"><span class="keys"><kbd>Click</kbd><span class="or">or</span><kbd>Space</kbd></span><span>Show the other image (A ↔ B)</span></div>
   <div class="ctl" data-modes="toggle"><span class="keys"><kbd>F</kbd></span><span>Auto-flip on / off</span></div>
-  <div class="ctl"><span class="keys"><kbd>Scroll</kbd></span><span>Zoom in / out at the cursor (over the image)</span></div>
+  <div class="ctl"><span class="keys"><kbd>Scroll</kbd></span><span>Zoom in / out at the cursor, in whole steps (100%, 200%, 300%…) so pixels stay sharp</span></div>
   <div class="ctl"><span class="keys"><kbd>Drag</kbd></span><span data-modes="slider">Pan when zoomed in (grab the divider itself to move it)</span><span data-modes="toggle sbs">Pan when zoomed in</span></div>
   <div class="ctl"><span class="keys"><kbd>0</kbd></span><span>Zoom to fit</span></div>
+  <div class="ctl note"><span></span><span>100% = one image pixel per screen pixel, even with Windows display scaling.</span></div>
   <div class="ctl"><span class="keys"><kbd>S</kbd></span><span>Swap which shot is A and which is B</span></div>
   <div class="ctl"><span class="keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>Slider / Flip / Side by side</span></div>
 </aside>
@@ -400,11 +402,17 @@ async function setImages() {
   SHOTS.forEach(s => setTimeout(() => load(s.id), 400));
 }
 
+// Zoom levels are in SCREEN pixels: 100% = one image pixel on one physical screen pixel, even
+// with Windows display scaling (devicePixelRatio 1.25, 1.5, ...). Scroll steps through these so
+// every zoom is a whole-number ratio that maps cleanly onto the screen's pixel grid.
+const LEVELS = [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 16];
+const dpr = () => window.devicePixelRatio || 1;
+
 function scaleFor(v) {
   const r = v.el.getBoundingClientRect();
-  const fit = Math.min(r.width / W, r.height / H);
-  const s = state.zoom === "fit" ? fit : Math.max(fit, +state.zoom);
-  return { r, fit, s };
+  const fit = Math.min(r.width / W, r.height / H);                 // CSS px per image px
+  const s = state.zoom === "fit" ? fit : Math.max(fit, +state.zoom / dpr());
+  return { r, fit, s, z: s * dpr() };                              // z = screen px per image px
 }
 
 function clampCenter() {
@@ -420,12 +428,21 @@ function clampCenter() {
 function render() {
   clampCenter();
   for (const v of vps) {
-    const { r, fit, s } = scaleFor(v);
-    const tx = r.width / 2 - state.cx * s, ty = r.height / 2 - state.cy * s;
+    const { r, fit, s, z } = scaleFor(v);
+    const zoomed = s > fit + 1e-3;
+    let tx = r.width / 2 - state.cx * s, ty = r.height / 2 - state.cy * s;
+    if (zoomed) {
+      // Snap the image's corner to a whole physical screen pixel (the viewport itself can sit
+      // at a fractional position), so pixels are never split between two screen pixels.
+      const k = dpr();
+      tx = Math.round((r.left + tx) * k) / k - r.left;
+      ty = Math.round((r.top + ty) * k) / k - r.top;
+    }
     for (const l of v.layers) l.img.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
-    v.el.classList.toggle("pixelated", s >= 1.5);
-    v.el.classList.toggle("zoomed", s > fit + 1e-3);
-    v.zoomInfo.textContent = s > fit + 1e-3 ? `${Math.round(s * 100)}%` : "Fit";
+    // whole-number zooms: show hard pixels, no smoothing
+    v.el.classList.toggle("pixelated", zoomed && z >= 1 - 1e-6);
+    v.el.classList.toggle("zoomed", zoomed);
+    v.zoomInfo.textContent = zoomed ? `${Math.round(z * 100)}%` : "Fit";
     if (state.mode === "slider") {
       const x = state.split * r.width;
       v.layers[1].layer.style.clipPath = `inset(0 ${r.width - x}px 0 0)`;
@@ -459,14 +476,26 @@ function attachInput(v) {
   const el = v.el;
   let drag = null;
 
+  let wheelAcc = 0, wheelReset = 0;
   el.addEventListener("wheel", e => {
     const { r, fit, s } = scaleFor(v);
     if (e.deltaY > 0 && s <= fit + 1e-3) return;   // at Fit, scrolling down scrolls the page
     e.preventDefault();
-    let ns = s * (e.deltaY < 0 ? 1.25 : 0.8);
-    ns = Math.min(16, ns);
-    const z = ns <= fit * 1.02 ? "fit" : ns;
-    setZoomAt(v, z, e.clientX - r.left, e.clientY - r.top);
+    // one mouse-wheel notch is ~100px of delta; trackpads send many tiny deltas, so add them up
+    // and take one zoom step per notch's worth
+    wheelAcc += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY;
+    clearTimeout(wheelReset); wheelReset = setTimeout(() => wheelAcc = 0, 250);
+    if (Math.abs(wheelAcc) < 50) return;
+    const up = wheelAcc < 0;
+    wheelAcc = 0;
+    // step to the next whole-number zoom level (in screen pixels)
+    const cur = scaleFor(v).z, fitZ = fit * dpr();
+    const avail = LEVELS.filter(l => l > fitZ * 1.02);
+    let nz;
+    if (up) nz = s <= fit + 1e-3 ? avail[0] : avail.find(l => l > cur + 1e-6);
+    else { const lower = avail.filter(l => l < cur - 1e-6); nz = lower.length ? lower[lower.length - 1] : "fit"; }
+    if (nz === undefined) return;
+    setZoomAt(v, nz, e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
 
   el.addEventListener("pointerdown", e => {
@@ -598,6 +627,9 @@ for (const side of ["a", "b"]) {
   }
 }
 window.addEventListener("resize", render);
+// the viewport's on-screen position changes with page scroll, which can move it by a fraction
+// of a screen pixel under display scaling: re-snap
+window.addEventListener("scroll", () => { if (state.zoom !== "fit") render(); }, { passive: true });
 readHash();
 syncSpot();
 document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === state.mode));
